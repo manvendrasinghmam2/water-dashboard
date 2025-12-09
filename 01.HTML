@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Water Pollution Device — DEVICE (Online)</title>
+
+  <style>
+    body {
+      font-family: Arial;
+      background: #e6f5ff;
+      text-align: center;
+      padding: 20px;
+    }
+    h2 {
+      margin-top: 10px;
+    }
+    #status {
+      font-size: 20px;
+      font-weight: bold;
+      padding: 6px 14px;
+      border-radius: 6px;
+    }
+    .online { background: #5cb85c; color: white; }
+    .offline { background: #d9534f; color: white; }
+    .card {
+      width: 280px;
+      margin: 15px auto;
+      padding: 20px;
+      background: white;
+      border-radius: 10px;
+      box-shadow: 0 0 12px rgba(0,0,0,0.2);
+    }
+    .value {
+      font-size: 26px;
+      font-weight: bold;
+      transition: 0.3s;
+    }
+  </style>
+
+  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+</head>
+
+<body>
+
+  <h2>Water Pollution Device — DEVICE (<span id="status">Online</span>)</h2>
+  <p>Topic: <b>device_01</b></p>
+
+  <div class="card">
+    <h3>Turbidity Status</h3>
+    <p class="value" id="turbidityValue">--</p>
+  </div>
+
+  <div class="card">
+    <h3>TDS Status</h3>
+    <p class="value" id="tdsValue">--</p>
+  </div>
+
+<script>
+  const topic = "device_01";
+  const broker = "wss://test.mosquitto.org:8081";
+
+  const client = mqtt.connect(broker);
+  let lastUpdate = Date.now();
+  const statusEl = document.getElementById("status");
+
+  function setOnline() {
+    statusEl.textContent = "Online";
+    statusEl.className = "online";
+  }
+
+  function setOffline() {
+    statusEl.textContent = "Offline";
+    statusEl.className = "offline";
+  }
+
+  function updateColor(element, value) {
+    if (value.includes("DIRTY") || value.includes("UNSAFE")) {
+      element.style.color = "red";
+    } else {
+      element.style.color = "green";
+    }
+  }
+
+  client.on("connect", () => {
+    client.subscribe(topic);
+    setOnline();
+  });
+
+  client.on("message", (t, msg) => {
+    if (t === topic) {
+      lastUpdate = Date.now();
+      setOnline();
+
+      let data = JSON.parse(msg.toString());
+
+      const turbidityEl = document.getElementById("turbidityValue");
+      const tdsEl = document.getElementById("tdsValue");
+
+      turbidityEl.textContent = data.Turbidity_Status || "--";
+      tdsEl.textContent = data.TDS_Status || "--";
+
+      updateColor(turbidityEl, turbidityEl.textContent);
+      updateColor(tdsEl, tdsEl.textContent);
+    }
+  });
+
+  setInterval(() => {
+    if (Date.now() - lastUpdate > 10000) setOffline();
+  }, 2000);
+</script>
+
+</body>
+</html>
